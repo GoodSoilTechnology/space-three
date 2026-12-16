@@ -11,8 +11,8 @@ const meetup = {
   title: "Reader's club", description: "Talk about books", location: "Main Library",
   capacity: 2, category_id: 1, meetup_date: new Date(Date.now() + 86400000).toISOString()
 };
-const post = body => fetch(url + "meetups", {
-  method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+const post = (body, origin = "http://localhost:5173") => fetch(url + "meetups", {
+  method: "POST", headers: { origin, "Content-Type": "application/json" }, body: JSON.stringify(body)
 });
 const get = async path => (await fetch(url + path)).json();
 
@@ -61,6 +61,7 @@ test("Space Three", async t => {
         return;
       }
       assert.equal(rows.length, 6);
+      assert.equal((await post(meetup, "https://example.com")).status, 403);
       for (const patch of [{title:" "}, {capacity:1}, {capacity:6}, {capacity:2.5},
         {meetup_date:"bad"}, {category_id:999}]) {
         assert.equal((await post({...meetup, ...patch})).status, 400);

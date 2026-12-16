@@ -18,8 +18,13 @@ router.post("/", async (req, res) => {
   if (env.LOCAL_CREATE !== "true") {
     return res.status(403).json({ message: "This demo is read-only." });
   }
+  // Wrangler may rewrite Host when Vite proxies a browser request.
+  const localOrigins = [
+    "http://localhost:5173", "http://127.0.0.1:5173",
+    "http://localhost:8787", "http://127.0.0.1:8787",
+  ];
   if (!req.is("application/json") || !["localhost", "127.0.0.1"].includes(req.hostname)
-      || (req.headers.origin && req.headers.origin !== "http://" + req.headers.host)) {
+      || (req.headers.origin && !localOrigins.includes(req.headers.origin))) {
     return res.status(403).json({ message: "Use the local meetup form." });
   }
 
