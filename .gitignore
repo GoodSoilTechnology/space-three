@@ -1,7 +1,10 @@
-apps/*/node_modules/
+node_modules/
+.wrangler/
+.dev.vars*
 dist/
 .DS_Store
 .env
 coverage/
-apps/backend/prisma/generated/
-apps/backend/dev.db
+supabase/.temp/
+.env.*
+!.env.example

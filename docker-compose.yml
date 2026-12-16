@@ -1,16 +1,19 @@
 services:
   postgres:
     image: postgres:17
-    container_name: backend_postgres
-    restart: always
+    container_name: space_three_postgres
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d space_three"]
+      interval: 2s
+      retries: 15
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: backend-db
+      POSTGRES_DB: space_three
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - space_three_data:/var/lib/postgresql/data
 
 volumes:
-  postgres_data:
+  space_three_data:

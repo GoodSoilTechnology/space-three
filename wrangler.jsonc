@@ -1,0 +1,20 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "space-three",
+  "main": "apps/backend/server/server.js",
+  "compatibility_date": "2026-06-01",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "assets": {
+    "directory": "./apps/frontend/dist"
+  },
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "5678836492c346358dd1153741a44df4",
+      "localConnectionString": "postgresql://postgres:postgres@127.0.0.1:5433/space_three"
+    }
+  ],
+  "workers_dev": true
+}
