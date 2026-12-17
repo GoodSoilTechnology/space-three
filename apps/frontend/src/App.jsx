@@ -1,125 +1,50 @@
-import { useEffect, useState } from "react";
-import { createItem, fetchCategories, fetchItems } from "./api/items.js";
-import ItemList from "./components/ItemList.jsx";
-
-const emptyForm = {
-  name: "",
-  description: "",
-  categoryId: ""
-};
+import React, { useEffect, useState } from "react";
+import { MapPin, Plus } from "lucide-react";
+import { request } from "./api/meetups";
+import MeetupCard from "./components/MeetupCard";
+import MeetupForm from "./components/MeetupForm";
 
 export default function App() {
-  const [items, setItems] = useState([]);
-  const [categories, setCategories] = useState([]);
-  const [form, setForm] = useState(emptyForm);
-  const [status, setStatus] = useState("Loading items...");
+  const [meetups, setMeetups] = useState(null);
+  const [canCreate, setCanCreate] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState(false);
 
-  useEffect(() => {
-    async function loadData() {
-      try {
-        const [itemData, categoryData] = await Promise.all([
-          fetchItems(),
-          fetchCategories()
-        ]);
-
-        setItems(itemData);
-        setCategories(categoryData);
-        setStatus("");
-      } catch (error) {
-        setStatus(error.message);
-      }
-    }
-
-    loadData();
-  }, []);
-
-  function handleChange(event) {
-    const { name, value } = event.target;
-    setForm((currentForm) => ({
-      ...currentForm,
-      [name]: value
-    }));
+  function load() {
+    Promise.all([request("meetups"), request("health")])
+      .then(([rows, health]) => {
+        setMeetups(rows);
+        setCanCreate(health.canCreate);
+      })
+      .catch(() => setError(true));
   }
+  useEffect(load, []);
 
-  async function handleSubmit(event) {
-    event.preventDefault();
-    setStatus("Saving item...");
-
-    try {
-      const savedItem = await createItem(form);
-      setItems((currentItems) => [...currentItems, savedItem]);
-      setForm(emptyForm);
-      setStatus("Item created successfully.");
-    } catch (error) {
-      setStatus(error.message);
-    }
-  }
-
-  return (
-    <main className="page">
-      <section className="panel">
-        <p className="eyebrow">React + Express + PostgreSQL + Prisma</p>
-        <h1>Student Full Stack Template</h1>
-        <p>
-          This starter includes a small example with categories and items so
-          students can see how the frontend, backend, and database connect.
-        </p>
-      </section>
-
-      <section className="grid">
-        <article className="panel">
-          <h2>Create an item</h2>
-          <form className="form" onSubmit={handleSubmit}>
-            <label>
-              Item name
-              <input
-                name="name"
-                value={form.name}
-                onChange={handleChange}
-                placeholder="Build a new feature"
-                required
-              />
-            </label>
-
-            <label>
-              Description
-              <textarea
-                name="description"
-                value={form.description}
-                onChange={handleChange}
-                placeholder="Describe the task"
-                rows="4"
-                required
-              />
-            </label>
-
-            <label>
-              Category
-              <select
-                name="categoryId"
-                value={form.categoryId}
-                onChange={handleChange}
-                required
-              >
-                <option value="">Select a category</option>
-                {categories.map((category) => (
-                  <option key={category.id} value={category.id}>
-                    {category.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <button type="submit">Create item</button>
-          </form>
-        </article>
-
-        <article className="panel">
-          <h2>Example items</h2>
-          {status ? <p className="status">{status}</p> : null}
-          <ItemList items={items} />
-        </article>
-      </section>
+  return <>
+    <header><nav>
+      <a href="/" className="brand">
+        <svg width="40" height="36" viewBox="0 0 40 36" aria-hidden="true">
+          <circle cx="12" cy="23" r="11" fill="#267056"/>
+          <circle cx="28" cy="23" r="11" fill="#d87a45"/>
+          <circle cx="20" cy="11" r="11" fill="#99af71"/>
+        </svg>
+        Space Three
+      </a>
+      {canCreate && !creating && <button onClick={() => setCreating(true)}><Plus size={18}/>Create meetup</button>}
+    </nav></header>
+    <main>
+      {creating ? <MeetupForm onCancel={() => setCreating(false)}
+        onCreated={() => { setCreating(false); load(); }} /> :
+        <>
+          <div className="city"><MapPin size={17}/> Columbus, Ohio</div>
+          <h1>Small group meetups</h1>
+          <p>Meet up with 2–5 people to talk, learn, or make something together.</p>
+          {error ? <p role="alert">Couldn’t load meetups. Please refresh the page.</p> :
+            !meetups ? <p role="status">Loading meetups…</p> :
+            !meetups.length ? <p>No meetups yet.</p> :
+            <section aria-label="Meetups">{meetups.map(row => <MeetupCard key={row.id} meetup={row}/>)}</section>}
+          <footer>Sample meetups for Color Coded Labs. These gatherings are fictional.</footer>
+        </>}
     </main>
-  );
+  </>;
 }

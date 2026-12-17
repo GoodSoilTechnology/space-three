@@ -1,319 +1,221 @@
-# Full Stack Application Template
+# Space Three
 
-This repository is a student-friendly starter template for a full stack application using:
+Space Three is a small meetup directory for Columbus, Ohio. Each meetup has a topic, a public venue and room for 2–5 people including the host. The six examples are fictional.
 
-- React
-- Vite
-- JavaScript
-- Node.js
-- Express
-- PostgreSQL
-- Prisma ORM
-- REST API endpoints
-- Docker Compose
-- Git and GitHub
-- Environment variables with `.env`
+**Your first goal is to run the project, create a meetup, and find it in PostgreSQL.** Once you can do that, you’ve followed a request through the whole app.
 
-## Project structure
+[Open the read-only demo](https://space-three.miguelbjohnson.workers.dev) · [Check the live API](https://space-three.miguelbjohnson.workers.dev/api/health) · [Jump to migrations](#6-create-and-test-a-migration)
 
-```text
-.
-├── README.md
-├── .gitignore
-├── docker-compose.yml
-└── apps/
-    ├── frontend/
-    │   ├── package.json
-    │   ├── index.html
-    │   ├── vite.config.js
-    │   └── src/
-    │       ├── App.jsx
-    │       ├── main.jsx
-    │       ├── styles.css
-    │       ├── api/
-    │       │   └── items.js
-    │       └── components/
-    │           └── ItemList.jsx
-    └── backend/
-        ├── package.json
-        ├── .env.example
-        ├── prisma.config.ts
-        ├── prisma/
-        │   ├── schema.prisma
-        │   ├── migrations/
-        │   └── seed.js
-        ├── database/
-        │   ├── schema.sql
-        │   └── seed.sql
-        └── server/
-            ├── db/
-            │   └── prisma.js
-            ├── controllers/
-            │   └── itemController.js
-            ├── routes/
-            │   └── items.js
-            └── server.js
+A brownfield project is a codebase that already works. Other students will build on your changes. Start by understanding one small part, keep your changes focused on your ticket, and leave the app working for the next pair.
+
+## 1. Get your tools ready
+
+Install [Git](https://git-scm.com/downloads), [Node.js](https://nodejs.org/en/download) (22.18 or newer, with npm), [Docker Desktop](https://www.docker.com/products/docker-desktop/) and a code editor. On Windows, use Git Bash for the commands below. Start Docker Desktop and wait for the engine to finish starting.
+
+Open a terminal and run these lines one at a time. Each should print a version. The last command needs a running Docker engine.
+
+```sh
+git --version
+node --version
+npm --version
+docker compose version
+docker info
 ```
 
+You need GitHub access to this private repo. **You do not need a Cloudflare login, Supabase account, production password or .env file.** Docker runs a separate PostgreSQL database on your computer.
 
+## 2. Get the code and start your own branch
 
-## Example application
+If your instructor gave you a fork, use its clone URL instead. If you already cloned the project, open its folder and skip the clone command.
 
-This template uses two related tables:
-
-- `categories`
-- `items`
-
-The `items` table has a foreign key to `categories`, which gives students a simple example of relational database design.
-
-In Prisma code, the models are named `Category` and `Item`, but the actual PostgreSQL tables are lowercase: `categories` and `items`.
-
-## Requirements
-
-Before starting, make sure you have these installed:
-
-- Node.js
-- npm
-- Docker Desktop
-- PostgreSQL client tools if you want to use `psql` commands directly
-
-
-
-## Environment variables
-
-All secret values should stay in a `.env` file.
-
-1. Go to `apps/backend`
-2. Copy `.env.example` to `.env`
-3. Update the values if needed
-
-Example:
-
-```env
-DATABASE_URL="postgresql://postgres:postgres@localhost:5433/backend-db?schema=public"
-PORT=3001
+```sh
+git clone https://github.com/GoodSoilTechnology/space-three.git
+cd space-three
+git status
 ```
 
-The root `.gitignore` already includes `.env` so it will not be committed.
+The folder containing this README, package.json and docker-compose.yml is called the **repo root**. Run every terminal command below from there, including in new terminals. Open this folder in your editor.
 
-## How to create the PostgreSQL database
+Start from the latest main. Replace the example branch name with your ticket and a short description. If you already have uncommitted changes, save them before switching branches.
 
-This project uses Docker Compose for PostgreSQL.
+```sh
+git switch main
+git pull --ff-only
+git switch -c feature/ccl-101-meetup-details
+```
 
-From `apps/backend`, run:
+## 3. Run the database, backend and frontend
 
-```bash
+### Terminal 1 — first startup
+
+```sh
+npm ci
 npm run db:up
-```
-
-This starts the PostgreSQL container defined in the root `docker-compose.yml` file.
-
-Prisma 7 reads its CLI database configuration from `apps/backend/prisma.config.ts`.
-
-To stop the database:
-
-```bash
-npm run db:down
-```
-
-To view database logs:
-
-```bash
-npm run db:logs
-```
-
-
-
-## Backend setup
-
-Open a terminal in `apps/backend` and run:
-
-```bash
-npm install
-cp .env.example .env
-npm run db:up
-npm run prisma:generate
-npm run prisma:migrate -- --name init
-npm run db:seed
-```
-
-Then start the backend:
-
-```bash
+npm run db:setup
 npm run dev
 ```
 
-The backend will run at:
+| Command | What it does | How you know it worked |
+| --- | --- | --- |
+| `npm ci` | Installs the exact dependencies for both apps from the root lockfile | The command finishes without an npm error |
+| `npm run db:up` | Starts PostgreSQL in Docker on port 5433 | `docker compose ps` shows a healthy postgres service |
+| `npm run db:setup` | Applies new SQL files to your local database | The first run applies 0001 and 0002. Later runs skip files already applied |
+| `npm run dev` | Builds React and starts the Express API in a local Cloudflare Worker, which also serves React | Wrangler prints a URL, normally http://127.0.0.1:8787 |
 
-```text
-http://localhost:3001
+**Leave Terminal 1 running.** Open these links in your browser.
+
+1. [API health](http://127.0.0.1:8787/api/health) should show `{"ok":true,"canCreate":true}`. This confirms the API can reach PostgreSQL.
+2. [Meetup data](http://127.0.0.1:8787/api/meetups) shows the records as JSON, the data format React receives.
+3. [The app](http://127.0.0.1:8787) shows those same records as cards. Click **Create meetup**. Enter a title, description, public venue, future date, category and group size. Submit, then refresh. Your new meetup should still be there.
+
+The form uses your device’s local time. The cards display Eastern time. Public creation is disabled on the live demo.
+
+### Terminal 2 — while editing React
+
+Open another terminal in the repo root and run the Vite development server.
+
+```sh
+npm run dev -w frontend
 ```
 
-Available example REST API endpoints:
+Open the URL it prints, usually [localhost:5173](http://localhost:5173). Edit a heading in [App.jsx](apps/frontend/src/App.jsx) and save. The browser should update automatically. Undo the practice edit before committing.
 
-- `GET /api/health`
-- `GET /api/categories`
-- `GET /api/items`
-- `POST /api/items`
+Vite forwards requests beginning with `/api` to Terminal 1 on port 8787. Keep both terminals running for frontend work. For backend work you can use Terminal 1 alone. Wrangler watches server files. Restart `npm run dev` to refresh the built frontend on port 8787.
 
+### Stop and restart
 
+Press **Ctrl+C** in each running terminal, then run `docker compose down`. Your database stays in a Docker volume. Avoid `down -v` because it removes the volume.
 
-## Frontend setup
+Next time, run `npm run db:up`, `npm run db:setup`, and `npm run dev`. Run `npm ci` again after pulling changes to package-lock.json. Start Vite in a second terminal if you want live React updates.
 
-Open a second terminal in `apps/frontend` and run:
+## 4. Follow one request through the code
 
-```bash
-npm install
-npm run dev
+Open browser developer tools, choose **Network**, refresh and click the request named **meetups**. Look under **Response**. Find a meetup title, then follow it through these files.
+
+| Open this file | Look for |
+| --- | --- |
+| [App.jsx](apps/frontend/src/App.jsx) | The call to request meetups, React state and the loop that renders cards |
+| [meetups.js in the frontend](apps/frontend/src/api/meetups.js) | How fetch sends a request to /api/meetups |
+| [server.js](apps/backend/server/server.js) | Where Express mounts the meetup router |
+| [meetups.js in the backend](apps/backend/server/routes/meetups.js) | The GET handler and JOIN that adds each category name |
+| [query.js](apps/backend/server/db/query.js) | How pg sends SQL and parameters to PostgreSQL |
+| [MeetupCard.jsx](apps/frontend/src/components/MeetupCard.jsx) | How a database row becomes a card |
+
+For the create flow, begin at [MeetupForm.jsx](apps/frontend/src/components/MeetupForm.jsx), then find the POST handler and [validation](apps/backend/server/validate.js). Values such as `$1` in SQL are placeholders. Pass user input separately in the values array.
+
+| Request | Expected result |
+| --- | --- |
+| GET /api/health | 200 with ok and canCreate |
+| GET /api/categories | 200 with category IDs and names |
+| GET /api/meetups | 200 with meetups in date order |
+| POST /api/meetups | 201 with the created row, 400 for invalid input, or 403 on the public demo |
+
+A new meetup needs title, description, location, an existing integer category_id, an integer capacity from 2 through 5, and a future meetup_date in JavaScript toISOString() format.
+
+## 5. See your local data
+
+In a free terminal, open the PostgreSQL command line inside Docker.
+
+```sh
+docker compose exec postgres psql -U postgres -d space_three
 ```
 
-The frontend will run at:
+Your prompt changes to `space_three=#`. You are now inside **psql**. Run SQL here, including the semicolon at the end. The first space_three in a table name is the schema, a namespace for related tables.
 
-```text
-http://localhost:5173
+```sql
+SELECT m.id, m.title, m.capacity, c.name AS category
+FROM space_three.meetups m
+JOIN space_three.categories c ON c.id = m.category_id
+ORDER BY m.id;
 ```
 
+Find the meetup you created. If the results fill the screen, press **q** to return to the prompt. Type `\q` and press Enter to return to your regular terminal before running npm commands.
 
+## 6. Create and test a migration
 
-## How to run `schema.sql`
+A migration is a SQL file that makes the same change on every database. You write SQL and commit it with your feature. Prisma Migrate tracks which files have run. Everything in this exercise runs against your local Docker database. You never need hosted database credentials.
 
-The raw SQL files are included in `apps/backend/database` for teaching and testing.
+Look at [the original tables](apps/backend/database/migrations/0001_schema/migration.sql) and [the six sample rows](apps/backend/database/migrations/0002_seed/migration.sql). Each migration has its own folder and a file named `migration.sql`. The Express API still uses parameterized SQL through pg.
 
-Use this option on a fresh database if you want to set up the tables manually with SQL instead of using Prisma migrations.
+### Practice adding a table
 
-From `apps/backend`, after your `.env` is configured and PostgreSQL is running, run:
+One meetup can have many discussion prompts. Use a practice branch or remove the practice folder before committing unrelated work.
 
-```bash
-npm run sql:schema
+1. Run `npm run db:new -- add_meetup_prompts` from the repo root. The terminal prints the path of a new timestamped folder under `apps/backend/database/migrations/`.
+2. Open its `migration.sql`. Replace the comment between BEGIN and COMMIT with the contents of [the practice SQL](apps/backend/database/examples/meetup_prompts.sql). Keep the transaction around your changes. Save the file.
+3. Run these commands. The first applies the migration. The second should report no pending migrations. Your existing meetup should still be there.
+
+```sh
+npm run db:setup
+npm run db:setup
+docker compose exec postgres psql -U postgres -d space_three
 ```
 
-This executes:
+4. Inside psql, verify the migration history, add one prompt, and read it back. This assumes the seeded meetup with ID 1 still exists.
 
-```text
-database/schema.sql
+```sql
+SELECT migration_name, finished_at FROM space_three._prisma_migrations ORDER BY started_at;
+
+INSERT INTO space_three.meetup_prompts (meetup_id, question)
+VALUES (1, 'Which character would you invite to coffee?');
+
+SELECT m.title, p.question
+FROM space_three.meetup_prompts p
+JOIN space_three.meetups m ON m.id = p.meetup_id;
 ```
 
+5. Expect **Coffee & short stories** alongside your question. Type `\q` to exit. Run the tests in section 7.
+6. To undo this exercise, remove **only your new practice folder** and run `npm run db:reset`. **Reset deletes all local Space Three data**, including meetups you created, and replays the migrations. Skip reset if you need to keep that data.
 
+### For your own ticket
 
-## How to run `seed.sql`
+1. Pull the latest starter and apply existing changes with `npm run db:setup`.
+2. Run `npm run db:new -- add_meetup_status` with a short name for your change. Only create migrations for tickets that change data or tables.
+3. Write the SQL in the generated file. Qualify table names with `space_three.`. Run `npm run db:setup`, then check existing and new rows in psql.
+4. Add the whole new folder to Git alongside the feature and tests. Check `git diff --staged` to make sure it’s included.
 
-Run this after `schema.sql` if you are following the raw SQL setup path.
+Never edit or delete a migration already merged. Add a follow-up migration instead. Changes made only in psql stay on your machine. See the [migration guide](apps/backend/database/README.md) for examples and recovery steps.
 
-From `apps/backend`, run:
+## 7. Test and open a pull request
 
-```bash
-npm run sql:seed
+Keep PostgreSQL running. From the repo root, run the same checks as GitHub.
+
+```sh
+npm run build
+npm test
+npx wrangler deploy --dry-run
 ```
 
-This executes:
+The tests use a temporary local database and port 8799. They check migrations, capacity, creation, persistence and read-only access. The dry run packages the Worker locally. It does not publish anything.
 
-```text
-database/seed.sql
+Review exactly what changed. Stage only the files for your ticket. The example below assumes you edited App.jsx. Replace that path and message with your own.
+
+```sh
+git status
+git diff
+git add apps/frontend/src/App.jsx
+git diff --staged
+git commit -m "Show the meetup count on the homepage"
+git push -u origin HEAD
 ```
 
+Open the GitHub link printed after the push. Choose **main** as the base branch unless your instructor assigns a staging branch. Link the issue, explain what changed, list your test results and include a screenshot for visible changes. Ask your partner to review and wait for instructor approval before merging.
 
+## 8. What happens after a merge
 
-## Prisma workflow
+[GitHub Actions](.github/workflows/release.yml) builds and tests pull requests with a disposable PostgreSQL database. A merge to main runs the checks again, verifies Cloudflare access, runs `prisma migrate deploy` to apply pending SQL, deploys React and Express together, and checks the public API.
 
-This template uses the current Prisma 7 setup:
+If migrations fail, the previous Worker stays live. Check the failed step under **Actions** and tell your instructor. Never run a reset against production.
 
-- `prisma.config.ts` configures Prisma CLI commands
-- `schema.prisma` defines the models
-- `@prisma/adapter-pg` connects Prisma Client to PostgreSQL at runtime
-- `prisma-client-js` keeps the generated client plain JavaScript-friendly for this class template
-- Prisma maps `Category` and `Item` to lowercase PostgreSQL tables so students can query `categories` and `items` directly in `psql`
+## Troubleshooting
 
-Useful Prisma commands from `apps/backend`:
-
-```bash
-npm run prisma:generate
-npm run prisma:migrate -- --name init
-npm run prisma:studio
-npm run db:seed
-npm run db:reset
-```
-
-
-
-### When you want to change the database schema
-
-Do not create the migration file by hand first.
-
-#### Instead:
-
-- Edit `apps/backend/prisma/schema.prisma`
-
-Run:
-
-- `npm run prisma:migrate -- --name describe-your-change`
-
-Prisma will:
-
-- compare the current schema to the last migration
-- generate the new migration SQL file for you
-- apply it to your local database
-
-Example:
-
-- If you add a new column or model:
-- `npm run prisma:migrate -- --name add-user-table`
-
-
-
-## Helpful backend scripts
-
-From `apps/backend`:
-
-```bash
-npm run dev
-npm run start
-npm run db:up
-npm run db:down
-npm run db:logs
-npm run db:psql
-npm run prisma:generate
-npm run prisma:migrate -- --name init
-npm run prisma:deploy
-npm run prisma:studio
-npm run db:seed
-npm run db:reset
-npm run sql:schema
-npm run sql:seed
-```
-
-`db:psql` requires PostgreSQL client tools to be installed on your machine.
-
-## Git and GitHub workflow
-
-Suggested student workflow:
-
-1. Create a new GitHub repository from this template.
-2. Clone the repository.
-3. Create a new branch for your work.
-4. Commit your changes regularly.
-5. Push your branch to GitHub.
-
-
-
-## Suggested startup order
-
-1. In `apps/backend`, run `npm install`.
-2. In `apps/frontend`, run `npm install`.
-3. In `apps/backend`, copy `.env.example` to `.env`.
-4. In `apps/backend`, run `npm run db:up`.
-5. In `apps/backend`, run `npm run prisma:generate`.
-6. In `apps/backend`, run `npm run prisma:migrate -- --name init`.
-7. In `apps/backend`, run `npm run db:seed`.
-8. In `apps/backend`, run `npm run dev`.
-9. In `apps/frontend`, run `npm run dev`.
-
-
-
-## Notes for students
-
-- Keep your backend code inside `apps/backend`.
-- Keep your frontend code inside `apps/frontend`.
-- Keep secrets in `.env` files only.
-- Use Prisma models to represent your database tables.
-- Use REST routes in Express to connect the frontend to PostgreSQL.
-
+| Symptom | Try this |
+| --- | --- |
+| npm cannot find package.json | Open the repo root. Confirm you can see both apps and docker-compose.yml |
+| Docker cannot connect | Start Docker Desktop, wait for the engine, then retry npm run db:up |
+| Port 5433 is occupied | Check docker compose ps and ask before stopping another project’s database |
+| The API returns 500 | Check Terminal 1, then run docker compose ps and npm run db:setup |
+| Vite shows a proxy error | Confirm the API health link works and Terminal 1 is using port 8787 |
+| The create button is missing | Use the local app started with npm run dev. The public demo is read-only |
+| Prisma reports P3018 or P3009 locally | Read the first SQL error and follow the migration guide before resetting any data |
+| The psql prompt ends in a dash | End the SQL with a semicolon or press Ctrl+C to cancel the unfinished query |

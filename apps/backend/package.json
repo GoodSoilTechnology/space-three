@@ -1,33 +1,9 @@
 {
   "name": "backend",
-  "version": "1.0.0",
   "private": true,
   "type": "module",
-  "scripts": {
-    "dev": "node --watch server/server.js",
-    "start": "node server/server.js",
-    "db:up": "docker compose -f ../../docker-compose.yml up -d postgres",
-    "db:down": "docker compose -f ../../docker-compose.yml down",
-    "db:logs": "docker compose -f ../../docker-compose.yml logs -f postgres",
-    "db:psql": "psql postgresql://postgres:postgres@localhost:5433/backend-db",
-    "db:connect": "docker exec -it backend_postgres psql -U postgres -d backend-db",
-    "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev",
-    "prisma:deploy": "prisma migrate deploy",
-    "prisma:studio": "prisma studio",
-    "db:seed": "prisma db seed",
-    "db:reset": "prisma migrate reset --force && prisma db seed",
-    "sql:schema": "psql \"$DATABASE_URL\" -f database/schema.sql",
-    "sql:seed": "psql \"$DATABASE_URL\" -f database/seed.sql"
-  },
   "dependencies": {
-    "@prisma/adapter-pg": "^7.8.0",
-    "@prisma/client": "^7.8.0",
-    "cors": "^2.8.5",
-    "dotenv": "^16.4.5",
-    "express": "^4.19.2"
-  },
-  "devDependencies": {
-    "prisma": "^7.8.0"
+    "express": "5.3.0",
+    "pg": "8.23.1"
   }
 }

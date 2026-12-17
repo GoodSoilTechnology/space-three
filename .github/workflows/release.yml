@@ -1,0 +1,97 @@
+name: Test and release
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: space_three
+        ports: ["5433:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Keep previously merged migrations unchanged
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git diff --exit-code --no-renames --diff-filter=MD "$BASE_SHA" HEAD -- apps/backend/database/migrations
+          for path in apps/backend/database/migrations/*; do
+            if [[ "$path" == */migration_lock.toml ]]; then continue; fi
+            test -s "$path/migration.sql" || { echo "::error::Expected $path/migration.sql"; exit 1; }
+          done
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - run: npx wrangler deploy --dry-run
+
+  release:
+    environment: production
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: space-three-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          ref: main
+      - name: Skip superseded releases
+        id: head
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v6
+        if: steps.head.outputs.sha == github.sha
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.head.outputs.sha == github.sha
+        run: npm ci && npm run build
+      - name: Check Cloudflare access before migrating
+        if: steps.head.outputs.sha == github.sha
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_API_TOKEN"; exit 1; }
+          npx wrangler deployments list
+      - name: Apply reviewed SQL with Prisma Migrate
+        if: steps.head.outputs.sha == github.sha
+        env:
+          MIGRATION_URL: ${{ secrets.MIGRATION_URL }}
+        run: |
+          test -n "$MIGRATION_URL" || { echo "::error::Missing MIGRATION_URL"; exit 1; }
+          npm run db:migrate
+      - name: Deploy frontend and API
+        if: steps.head.outputs.sha == github.sha
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler deploy
+      - name: Verify public API
+        if: steps.head.outputs.sha == github.sha
+        run: |
+          url=https://space-three.miguelbjohnson.workers.dev
+          curl --retry 3 -fsS "$url/api/health" | jq -e '.ok and .canCreate == false'
+          curl --retry 3 -fsS "$url/api/meetups" | jq -e 'type == "array"'
