@@ -29,9 +29,8 @@ test("Space Three", async t => {
   const client = new pg.Client(database);
   await client.connect();
   try {
-    await setup(client);
-    await setup(client, true);
-    await setup(client);
+    setup(name);
+    setup(name); // A second deploy must not duplicate seed rows.
     await assert.rejects(client.query("UPDATE space_three.meetups SET capacity = 6"), {code: "23514"});
   } finally {
     await client.end();
@@ -40,7 +39,7 @@ test("Space Three", async t => {
     await t.test(local ? "local create and validation" : "read-only restart", async t => {
       const args = ["dev", "--local", "--port", "8799", "--var", "DATABASE_URL:" + database];
       if (local) args.push("--var", "LOCAL_CREATE:true");
-      const worker = spawn("wrangler", args, { stdio: ["ignore", "inherit", "inherit"] });
+      const worker = spawn(process.execPath, ["node_modules/wrangler/bin/wrangler.js", ...args], { stdio: ["ignore", "inherit", "inherit"] });
       t.after(async () => {
         if (worker.exitCode === null) {
           worker.kill();

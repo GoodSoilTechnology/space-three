@@ -1,41 +1,21 @@
-# Adding a migration
+# SQL migrations with Prisma
 
-A migration is a SQL file that changes the database once. The application and the
-database change together in the same pull request.
+From the repo root, run `npm run db:up` and `npm run db:setup`. Your computer now has a PostgreSQL database. The [starter walkthrough](../../../README.md#6-create-and-test-a-migration) shows how to inspect it.
 
-1. Read [0001_schema.sql](migrations/0001_schema.sql) to see how categories and meetups
-   relate. [0002_seed.sql](migrations/0002_seed.sql) adds six fictional meetups.
-2. Copy [the discussion prompts example](examples/0003_meetup_prompts.sql)
-   into this directory’s `migrations/` folder for a local exercise. Choose the next
-   unused four-digit number and a short lowercase name. Coordinate numbers with other pairs.
-3. Run `npm run db:setup` from the repo root. Run it again. The second run should
-   leave your data alone because the migration is already recorded.
-4. Inspect your local database with `docker compose exec postgres psql -U postgres -d space_three`.
-   Try these queries.
+## Make one change
 
-```sql
-SELECT name, applied_at FROM space_three.schema_migrations ORDER BY name;
+Run `npm run db:new -- add_meetup_prompts`. Open the generated file and paste [this SQL](examples/meetup_prompts.sql) between BEGIN and COMMIT. Keep one migration per logical change. Look for the foreign key, index and policy that lets the deployed app read the new table.
 
-INSERT INTO space_three.meetup_prompts (meetup_id, question)
-VALUES (1, 'Which character would you invite to coffee?');
+Run `npm run db:setup` again. It runs Prisma Migrate against your local database and skips completed migrations. Run `npm run build && npm test` to replay everything against an empty temporary database. Test your feature with both existing and new rows.
 
-SELECT m.title, p.question
-FROM space_three.meetups m
-JOIN space_three.meetup_prompts p ON p.meetup_id = m.id;
-```
+## If something goes wrong
 
-5. Run `npm run build && npm test`. Add a test for your feature. Commit the new SQL
-   alongside the app changes only when the ticket calls for that change.
-   To discard the local exercise, remove the copied file and run `npm run db:reset`.
-   Reset erases all local Space Three data.
+- If the table is missing, check that the file is named `migration.sql` inside a new directory under `migrations/`. A loose SQL file is ignored.
+- If you already applied an earlier draft, changing its contents will not replay it. Make a follow-up migration or rebuild your disposable local database.
+- If an unmerged practice migration fails, read the PostgreSQL error, correct the SQL, then use `npm run db:reset` only if you can lose all local meetup data. Ask your instructor for help first if you need to keep anything.
+- If your database predates Prisma and you see P3005, use a fresh local database or ask your instructor to preserve your work. Never mark a failed migration as successful.
+- If a release fails, share the failing Actions log with the instructor. Students never run deployment or recovery commands against production.
 
-## How deployment works
+## Before opening a PR
 
-[migrate.js](migrate.js) reads files in filename order and records their checksums.
-Never rename, edit or delete a migration after it ships. Add a new file to fix mistakes.
-The runner uses one transaction and a PostgreSQL advisory lock. Leave BEGIN and COMMIT
-out of migration files. Qualify every table with the space_three schema.
-
-Keep changes compatible with the previous Worker. If deployment fails after the database
-commits, the old Worker still serves requests. Deploy a corrective migration as needed.
-The instructor manages logins separately. Never put credentials in SQL or React.
+Commit the generated migration folder with your code. Never change a merged migration. Keep changes compatible with the currently running app because migrations run before deployment. Include evidence showing what changed and that existing rows survived. Never add passwords or API keys to a migration.

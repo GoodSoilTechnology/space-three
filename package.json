@@ -12,9 +12,11 @@
     "deploy": "npm run build && wrangler deploy",
     "test": "node --test tests/*.test.js",
     "db:up": "docker compose up -d --wait",
-    "db:migrate": "node apps/backend/database/migrate.js"
+    "db:migrate": "prisma migrate deploy",
+    "db:new": "node apps/backend/database/new.js"
   },
   "devDependencies": {
+    "prisma": "7.9.1",
     "wrangler": "4.171.0"
   },
   "type": "module"

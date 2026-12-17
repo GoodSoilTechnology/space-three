@@ -133,15 +133,17 @@ Find the meetup you created. If the results fill the screen, press **q** to retu
 
 ## 6. Create and test a migration
 
-A migration is a numbered SQL file that makes the same database change on each computer. Read [0001_schema.sql](apps/backend/database/migrations/0001_schema.sql) for the original tables and [0002_seed.sql](apps/backend/database/migrations/0002_seed.sql) for the sample rows.
+A migration is a SQL file that makes the same change on every database. You write SQL and commit it with your feature. Prisma Migrate tracks which files have run. Everything in this exercise runs against your local Docker database. You never need hosted database credentials.
+
+Look at [the original tables](apps/backend/database/migrations/0001_schema/migration.sql) and [the six sample rows](apps/backend/database/migrations/0002_seed/migration.sql). Each migration has its own folder and a file named `migration.sql`. The Express API still uses parameterized SQL through pg.
 
 ### Practice adding a table
 
-The exercise adds discussion prompts. One meetup can have many prompts. Use a practice branch or remove the practice file before committing unrelated work.
+One meetup can have many discussion prompts. Use a practice branch or remove the practice folder before committing unrelated work.
 
-1. In your editor, open [0003_meetup_prompts.sql](apps/backend/database/examples/0003_meetup_prompts.sql). Notice the foreign key, the index and the read policy.
-2. **Copy** the file from `apps/backend/database/examples/` into `apps/backend/database/migrations/`. Only files in the migrations folder run automatically. If 0003 is taken, choose the next available four-digit number. Coordinate numbers with other pairs.
-3. In the terminal, run these commands. The first run should print the new filename. The second should skip it. Your existing meetup should still be there.
+1. Run `npm run db:new -- add_meetup_prompts` from the repo root. The terminal prints the path of a new timestamped folder under `apps/backend/database/migrations/`.
+2. Open its `migration.sql`. Replace the comment between BEGIN and COMMIT with the contents of [the practice SQL](apps/backend/database/examples/meetup_prompts.sql). Keep the transaction around your changes. Save the file.
+3. Run these commands. The first applies the migration. The second should report no pending migrations. Your existing meetup should still be there.
 
 ```sh
 npm run db:setup
@@ -152,7 +154,7 @@ docker compose exec postgres psql -U postgres -d space_three
 4. Inside psql, verify the migration history, add one prompt, and read it back. This assumes the seeded meetup with ID 1 still exists.
 
 ```sql
-SELECT name, applied_at FROM space_three.schema_migrations ORDER BY name;
+SELECT migration_name, finished_at FROM space_three._prisma_migrations ORDER BY started_at;
 
 INSERT INTO space_three.meetup_prompts (meetup_id, question)
 VALUES (1, 'Which character would you invite to coffee?');
@@ -163,16 +165,16 @@ JOIN space_three.meetups m ON m.id = p.meetup_id;
 ```
 
 5. Expect **Coffee & short stories** alongside your question. Type `\q` to exit. Run the tests in section 7.
-6. To undo this exercise, remove **only your copied practice file** and run `npm run db:reset`. **Reset deletes all local Space Three data**, including meetups you created, and replays the migrations. Skip reset if you need to keep that data.
+6. To undo this exercise, remove **only your new practice folder** and run `npm run db:reset`. **Reset deletes all local Space Three data**, including meetups you created, and replays the migrations. Skip reset if you need to keep that data.
 
 ### For your own ticket
 
-Create a new file such as `0004_add_meetup_status.sql` using the next available number. Write only the change needed. Include the schema name on each table. Use the [migration guide](apps/backend/database/README.md) for more details.
+1. Pull the latest starter and apply existing changes with `npm run db:setup`.
+2. Run `npm run db:new -- add_meetup_status` with a short name for your change. Only create migrations for tickets that change data or tables.
+3. Write the SQL in the generated file. Qualify table names with `space_three.`. Run `npm run db:setup`, then check existing and new rows in psql.
+4. Add the whole new folder to Git alongside the feature and tests. Check `git diff --staged` to make sure it’s included.
 
-- Never edit or delete a migration already merged. The runner checks file contents. Fix a shipped mistake with another migration.
-- Keep SQL compatible with the previous version of the app. Database changes run before the new Worker goes live.
-- Do not add passwords, transaction wrappers or production resets. The [migration runner](apps/backend/database/migrate.js) handles transactions.
-- Commit the SQL file with the app code. A change made only in psql stays on your machine.
+Never edit or delete a migration already merged. Add a follow-up migration instead. Changes made only in psql stay on your machine. See the [migration guide](apps/backend/database/README.md) for examples and recovery steps.
 
 ## 7. Test and open a pull request
 
@@ -201,7 +203,7 @@ Open the GitHub link printed after the push. Choose **main** as the base branch 
 
 ## 8. What happens after a merge
 
-[GitHub Actions](.github/workflows/release.yml) builds and tests pull requests with a disposable PostgreSQL database. A merge to main runs the checks again, verifies Cloudflare access, applies pending SQL to Supabase, deploys React and Express together, and checks the public API.
+[GitHub Actions](.github/workflows/release.yml) builds and tests pull requests with a disposable PostgreSQL database. A merge to main runs the checks again, verifies Cloudflare access, runs `prisma migrate deploy` to apply pending SQL, deploys React and Express together, and checks the public API.
 
 If migrations fail, the previous Worker stays live. Check the failed step under **Actions** and tell your instructor. Never run a reset against production.
 
@@ -215,11 +217,5 @@ If migrations fail, the previous Worker stays live. Check the failed step under 
 | The API returns 500 | Check Terminal 1, then run docker compose ps and npm run db:setup |
 | Vite shows a proxy error | Confirm the API health link works and Terminal 1 is using port 8787 |
 | The create button is missing | Use the local app started with npm run dev. The public demo is read-only |
-| Applied migration changed or missing | Restore the original file. Put the change in a new numbered migration |
+| Prisma reports P3018 or P3009 locally | Read the first SQL error and follow the migration guide before resetting any data |
 | The psql prompt ends in a dash | End the SQL with a semicolon or press Ctrl+C to cancel the unfinished query |
-
-## Instructor configuration
-
-Cloudflare Hyperdrive connects the Worker to the Supabase session pooler using space_three_reader. Keep LOCAL_CREATE and DATABASE_URL unset in production. The GitHub Actions variable is CLOUDFLARE_ACCOUNT_ID. The secrets are CLOUDFLARE_API_TOKEN and MIGRATION_URL. The migration role is space_three_migrator. Use the session pooler with sslmode=verify-full and the included Supabase CA certificate.
-
-Review workflow and SQL changes before merging. Use forks for students who should have no repository write access. Never share production credentials or paste them into issues.

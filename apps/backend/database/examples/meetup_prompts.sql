@@ -1,4 +1,3 @@
--- Classroom exercise. Copy into migrations/ with the next unused number.
 -- Each meetup can have many discussion prompts.
 CREATE TABLE space_three.meetup_prompts (
   id SERIAL PRIMARY KEY,

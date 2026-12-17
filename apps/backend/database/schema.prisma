@@ -1,0 +1,4 @@
+// Prisma Migrate manages SQL files. Express queries PostgreSQL directly with pg.
+datasource db {
+  provider = "postgresql"
+}
