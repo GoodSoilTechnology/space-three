@@ -6,11 +6,37 @@ import { validateMeetup } from "../validate.js";
 const router = Router();
 
 router.get("/", async (req, res) => {
+  const { category_id } = req.query;
+  const conditions = [];
+  const values = [];
+
+  if (category_id !== undefined) {
+    const categoryId = Number(category_id);
+
+    if (
+      typeof category_id !== "string" ||
+      !/^\d+$/.test(category_id) ||
+      !Number.isSafeInteger(categoryId) ||
+      categoryId < 1 ||
+      categoryId > 2147483647
+    ) {
+      return res.status(400).json({
+        message: "Invalid category ID."
+      });
+    }
+
+    values.push(categoryId);
+    conditions.push(`m.category_id = $${values.length}`);
+  }
+
   const results = await query(`
     SELECT m.*, c.name AS category
-    FROM space_three.meetups m JOIN space_three.categories c ON m.category_id = c.id
+    FROM space_three.meetups m
+    JOIN space_three.categories c ON m.category_id = c.id
+    ${conditions.length ? `WHERE ${conditions.join(" AND ")}` : ""}
     ORDER BY m.meetup_date, m.id
-  `);
+  `, values);
+
   res.json(results);
 });
 
