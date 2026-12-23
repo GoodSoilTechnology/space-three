@@ -25,6 +25,13 @@ article, form { display: flex; flex-direction: column; background: #fffefa; padd
 h2 { font-size: 26px; margin: 18px 0 8px; line-height: 1.15; }
 article p { flex: 1; padding-bottom: 22px; font-size: 15px; }
 article div, time { margin-top: 9px; font-size: 14px; }
+article div {
+  align-items: flex-start;
+}
+
+article div svg {
+  margin-top: 2px;
+}
 time { border-top: 1px solid #e6e5dc; padding-top: 18px; font-weight: 600; }
 article svg { width: 17px; height: 17px; flex: none; color: #597761; }
 footer { margin-top: 30px; color: #59645c; font-size: 14px; }
@@ -36,6 +43,19 @@ input, textarea, select { display: block; width: 100%; padding: 8px; margin-top:
   main { padding: 32px 0; }
   .brand { font-size: 20px; gap: 5px; }
   .brand svg { width: 29px; }
-  button { padding: 10px; font-size: 13px; gap: 4px; }
+
+  button {
+    padding: 10px;
+    font-size: 13px;
+    gap: 4px;
+    min-height: 44px;
+    min-width: 44px;
+  }
+
   article, form { padding: 20px; }
+  h2 { font-size: 22px; }
+
+  input, textarea, select {
+    min-height: 44px;
+  }
 }
