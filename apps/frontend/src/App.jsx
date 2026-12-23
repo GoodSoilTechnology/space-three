@@ -9,16 +9,48 @@ export default function App() {
   const [canCreate, setCanCreate] = useState(false);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState(false);
+  // added
+  const [categories, setCategories] = useState([]);
+  const [selectedCategory, setSelectedCategory] = useState("");
+  const [refreshCount, setRefreshCount] = useState(0);
 
-  function load() {
-    Promise.all([request("meetups"), request("health")])
-      .then(([rows, health]) => {
-        setMeetups(rows);
-        setCanCreate(health.canCreate);
-      })
-      .catch(() => setError(true));
+// replaced function load () + useEffect(load, [])
+useEffect(() => {
+  let ignore = false;
+
+  const params = new URLSearchParams();
+
+  if (selectedCategory) {
+    params.set("category_id", selectedCategory);
   }
-  useEffect(load, []);
+
+  const path = params.size
+    ? `meetups?${params.toString()}`
+    : "meetups";
+
+  setError(false);
+  setMeetups(null);
+
+  Promise.all([
+    request(path),
+    request("health"),
+    request("categories")
+  ])
+    .then(([rows, health, categoryRows]) => {
+      if (ignore) return;
+
+      setMeetups(rows);
+      setCanCreate(health.canCreate);
+      setCategories(categoryRows);
+    })
+    .catch(() => {
+      if (!ignore) setError(true);
+    });
+
+  return () => {
+    ignore = true;
+  };
+}, [selectedCategory, refreshCount]);
 
   return <>
     <header><nav>
@@ -33,12 +65,40 @@ export default function App() {
       {canCreate && !creating && <button onClick={() => setCreating(true)}><Plus size={18}/>Create meetup</button>}
     </nav></header>
     <main>
-      {creating ? <MeetupForm onCancel={() => setCreating(false)}
-        onCreated={() => { setCreating(false); load(); }} /> :
+      {creating ? (
+  <MeetupForm
+    onCancel={() => setCreating(false)}
+    onCreated={() => {
+      setCreating(false);
+      setRefreshCount(count => count + 1);
+    }}
+  />
+) :
         <>
           <div className="city"><MapPin size={17}/> Columbus, Ohio</div>
           <h1>Small group meetups</h1>
           <p>Meet up with 2–5 people to talk, learn, or make something together.</p>
+
+          <div className="category-filter">
+  <label htmlFor="category-filter">Category</label>
+
+  <select
+    id="category-filter"
+    value={selectedCategory}
+    onChange={(event) =>
+      setSelectedCategory(event.target.value)
+    }
+  >
+    <option value="">All categories</option>
+
+    {categories.map(category => (
+      <option key={category.id} value={category.id}>
+        {category.name}
+      </option>
+    ))}
+  </select>
+</div>
+
           {error ? <p role="alert">Couldn’t load meetups. Please refresh the page.</p> :
             !meetups ? <p role="status">Loading meetups…</p> :
             !meetups.length ? <p>No meetups yet.</p> :
