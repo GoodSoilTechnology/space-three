@@ -5,20 +5,45 @@ import { validateMeetup } from "../validate.js";
 
 const router = Router();
 
-router.get("/", async (req, res) => {
-  const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
-  const values = q ? [`%${q}%`] : [];
-  const where = q
-    ? "WHERE m.title ILIKE $1 OR m.description ILIKE $1"
-    : "";
+router.get("/", async (req, res, next) => {
+  try {
+    const sort = req.query.sort || "soonest";
 
-  const results = await query(`
-    SELECT m.*, c.name AS category
-    FROM space_three.meetups m JOIN space_three.categories c ON m.category_id = c.id
-    ${where}
-    ORDER BY m.meetup_date, m.id
-  `, values);
-  res.json(results);
+    const sortOptions = {
+      soonest: "m.meetup_date ASC, m.id ASC",
+      latest: "m.meetup_date DESC, m.id ASC",
+    };
+
+    if (!Object.prototype.hasOwnProperty.call(sortOptions, sort)) {
+      return res.status(400).json({
+        error: "Invalid sort option. Use soonest or latest.",
+      });
+    }
+
+    let sql = `
+      SELECT
+        m.*,
+        c.name AS category
+      FROM space_three.meetups m
+      JOIN space_three.categories c
+        ON c.id = m.category_id
+    `;
+
+    const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+    const values = q ? [`%${q}%`] : [];
+
+    if (q) {
+      sql += " WHERE m.title ILIKE $1 OR m.description ILIKE $1";
+    }
+
+    sql += ` ORDER BY ${sortOptions[sort]}`;
+
+    const results = await query(sql, values);
+
+    res.json(results);
+  } catch (error) {
+    next(error);
+  }
 });
 
 router.post("/", async (req, res) => {

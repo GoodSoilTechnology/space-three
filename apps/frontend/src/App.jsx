@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { MapPin, Plus } from "lucide-react";
-import { fetchMeetups, request } from "./api/meetups";
+import { request } from "./api/meetups";
 import MeetupCard from "./components/MeetupCard";
 import MeetupForm from "./components/MeetupForm";
 
@@ -10,20 +10,42 @@ export default function App() {
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState(false);
   const [search, setSearch] = useState("");
+  const [sort, setSort] = useState("soonest");
 
-  function load(searchText = search) {
-    Promise.all([fetchMeetups(searchText), request("health")])
-      .then(([rows, health]) => {
-        setMeetups(rows);
-        setCanCreate(health.canCreate);
-        setError(false);
-      })
-      .catch(() => setError(true));
+  async function loadMeetups(searchText = search) {
+    try {
+      const params = new URLSearchParams();
+      params.set("sort", sort);
+      params.set("q", search);
+      params.set("category", category);
+
+      const trimmedSearch = searchText.trim();
+      if (trimmedSearch) {
+        params.set("q", trimmedSearch);
+      }
+
+      const [response, health] = await Promise.all([
+        fetch(`/api/meetups?${params.toString()}`),
+        request("health"),
+      ]);
+
+      if (!response.ok) {
+        throw new Error("Failed to load meetups");
+      }
+
+      const data = await response.json();
+      setMeetups(data);
+      setCanCreate(health.canCreate);
+      setError(false);
+    } catch (error) {
+      console.error(error);
+      setError(true);
+    }
   }
 
   useEffect(() => {
-    load(search);
-  }, [search]);
+    loadMeetups(search);
+  }, [search, sort, category]);
 
   return (
     <>
@@ -51,7 +73,7 @@ export default function App() {
             onCancel={() => setCreating(false)}
             onCreated={() => {
               setCreating(false);
-              load();
+              loadMeetups();
             }}
           />
         ) : (
@@ -85,6 +107,25 @@ export default function App() {
               >
                 Clear search
               </button>
+            </div>
+            <div className="sort-container">
+              <label htmlFor="meetup-sort">
+                Sort meetups by date
+              </label>
+
+              <select
+                id="meetup-sort"
+                value={sort}
+                onChange={(event) => setSort(event.target.value)}
+              >
+                <option value="soonest">
+                  Soonest
+                </option>
+
+                <option value="latest">
+                  Latest
+                </option>
+              </select>
             </div>
             {error ? (
               <p role="alert">
