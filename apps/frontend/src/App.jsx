@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { MapPin, Plus } from "lucide-react";
 import { fetchMeetups, request } from "./api/meetups";
 import MeetupCard from "./components/MeetupCard";
@@ -9,16 +9,34 @@ export default function App() {
   const [canCreate, setCanCreate] = useState(false);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const latestRequest = useRef(0);
   const [search, setSearch] = useState("");
 
-  function load(searchText = search) {
+  function load(searchText =search) {
+    const requestId = ++latestRequest.current;
+
+    setLoading(true);
+    setError(false);
+
     Promise.all([fetchMeetups(searchText), request("health")])
-      .then(([rows, health]) => {
-        setMeetups(rows);
-        setCanCreate(health.canCreate);
-        setError(false);
-      })
-      .catch(() => setError(true));
+    .then(([rows, health]) => {
+      if (requestId !== latestRequest.current) return;
+
+      setMeetups(rows);
+      setCanCreate(health.canCreate);
+      setError(false);
+    })
+    .catch(() => {
+      if (requestId !== latestRequest.current) return;
+
+      setError(true);
+    })
+    .finally(() => {
+      if (requestId === latestRequest.current) {
+        setLoading(false);
+      }
+    });
   }
 
   useEffect(() => {
@@ -56,7 +74,7 @@ export default function App() {
           />
         ) : (
           <>
-            
+
 
             <div className="city">
               <MapPin size={17} /> Columbus, Ohio
@@ -87,12 +105,21 @@ export default function App() {
               </button>
             </div>
             {error ? (
-              <p role="alert">
-                Couldn’t load meetups. Please refresh the page.
-              </p>
-            ) : !meetups ? (
-              <p role="status">Loading meetups…</p>
-            ) : (
+              <div>
+                <p role="alert">
+                  Couldn’t load meetups. Please try again.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => load(search)}
+                  disabled={loading}
+                >
+                  Retry
+                </button>
+              </div>
+            ) : loading || !meetups ? (
+                <p role="status">Loading meetups…</p>
+              ) : (
               <section aria-label="Meetups">
                 {meetups.length > 0 ? (
                   meetups.map((meetup) => (
@@ -102,11 +129,11 @@ export default function App() {
                     />
                   ))
                 ) : search.trim() ? (
-                  <p>
+                  <p role="status">
                     No meetups found. Try searching for another topic.
                   </p>
                 ) : (
-                  <p>No meetups available right now.</p>
+                  <p role="status">No meetups available right now.</p>
                 )}
               </section>
             )}
