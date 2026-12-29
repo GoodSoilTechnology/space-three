@@ -43,3 +43,22 @@ input, textarea, select { display: block; width: 100%; padding: 8px; margin-top:
   button { padding: 10px; font-size: 13px; gap: 4px; }
   article, form { padding: 20px; }
 }
+
+/* Meetup count summary layout */
+.category-summary {
+  margin: 24px 0 32px;
+}
+
+.category-summary h2 {
+  font-size: 1.25rem;
+  margin-bottom: 12px;
+}
+
+.category-summary ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
