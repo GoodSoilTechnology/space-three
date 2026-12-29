@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
 import { MapPin, Plus } from "lucide-react";
-import { request } from "./api/meetups";
+import { fetchMeetups, request } from "./api/meetups";
 import MeetupCard from "./components/MeetupCard";
 import MeetupForm from "./components/MeetupForm";
 
 export default function App() {
   const [meetups, setMeetups] = useState(null);
+  const [categories, setCategories] = useState([]);
   const [canCreate, setCanCreate] = useState(false);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState(false);
@@ -16,16 +17,24 @@ export default function App() {
     shouldRestoreFocus.current = true;
     setCreating(false);
   }
+  const [search, setSearch] = useState("");
 
-  function load() {
-    Promise.all([request("meetups"), request("health")])
+  function load(searchText = search) {
+    Promise.all([fetchMeetups(searchText), request("health")])
       .then(([rows, health]) => {
         setMeetups(rows);
         setCanCreate(health.canCreate);
+        setError(false);
       })
       .catch(() => setError(true));
+      request("categories")
+        .then((rows) => setCategories(rows))
+        .catch(() => setCategories([]));
   }
-  useEffect(load, []);
+
+  useEffect(() => {
+    load(search);
+  }, [search]);
   useEffect(() => {
     if (!creating && shouldRestoreFocus.current && createButtonRef.current) {
       createButtonRef.current.focus();
