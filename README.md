@@ -165,7 +165,8 @@ JOIN space_three.meetups m ON m.id = p.meetup_id;
 ```
 
 5. Expect **Coffee & short stories** alongside your question. Type `\q` to exit. Run the tests in section 7.
-6. To undo this exercise, remove **only your new practice folder** and run `npm run db:reset`. - **Never run `db:reset` against a database anyone else is using** — it drops the entire `space_three` schema, including your partner's meetups. Skip reset if you need to keep that data.
+6. To undo this exercise, remove **only your new practice folder** and run `npm run db:reset`. **Reset deletes all local Space Three data**, including meetups you created, and replays the migrations. Skip reset if you need to keep that data.
+- **Never run `db:reset` against a database anyone else is using** — it drops the entire `space_three` schema, including your partner's meetups. 
 
 ### For your own ticket
 
