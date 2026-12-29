@@ -154,6 +154,59 @@ test("Space Three", async (t) => {
         }
         assert.equal((await post(meetup)).status, 201);
         assert.equal((await get("meetups")).length, 7);
+        // Verify search and pagination work together.
+        const searchResults = await get("meetups?q=e");
+        const expectedSearchResults = (await get("meetups")).filter(
+          (row) =>
+            row.title.toLowerCase().includes("e") ||
+            row.description.toLowerCase().includes("e"),
+        );
+
+        assert.ok(searchResults.length > 1);
+        assert.deepEqual(
+          searchResults.map((row) => row.id),
+          expectedSearchResults.map((row) => row.id),
+        );
+
+        // Retrieve every matching record one page at a time.
+        const paginatedSearchIds = [];
+
+        for (let offset = 0; offset < searchResults.length; offset++) {
+          const page = await get(`meetups?q=e&limit=1&offset=${offset}`);
+
+          assert.equal(page.length, 1);
+          paginatedSearchIds.push(page[0].id);
+        }
+
+        // Verify stable ordering with no repeated or skipped IDs.
+        assert.deepEqual(
+          paginatedSearchIds,
+          searchResults.map((row) => row.id),
+        );
+
+        assert.equal(new Set(paginatedSearchIds).size, searchResults.length);
+
+        // Verify the end of the filtered results.
+        assert.deepEqual(
+          await get(`meetups?q=e&limit=1&offset=${searchResults.length}`),
+          [],
+        );
+
+        // Verify case-insensitive description search with pagination.
+        const booksResults = await get("meetups?q=BoOkS&limit=100");
+        assert.ok(
+          booksResults.some(
+            (row) =>
+              row.title === meetup.title &&
+              row.description === meetup.description,
+          ),
+        );
+
+        // Verify pagination excludes unrelated records.
+        assert.deepEqual(
+          await get("meetups?q=nonexistent-meetup-xyz&limit=1"),
+          [],
+        );
         // Verify pagination with a partial final page.
         const allRows = await get("meetups");
         const partialFirst = await get("meetups?limit=4&offset=0");
