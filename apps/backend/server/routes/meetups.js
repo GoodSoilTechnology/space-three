@@ -6,11 +6,18 @@ import { validateMeetup } from "../validate.js";
 const router = Router();
 
 router.get("/", async (req, res) => {
+  const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+  const values = q ? [`%${q}%`] : [];
+  const where = q
+    ? "WHERE m.title ILIKE $1 OR m.description ILIKE $1"
+    : "";
+
   const results = await query(`
     SELECT m.*, c.name AS category
     FROM space_three.meetups m JOIN space_three.categories c ON m.category_id = c.id
+    ${where}
     ORDER BY m.meetup_date, m.id
-  `);
+  `, values);
   res.json(results);
 });
 
