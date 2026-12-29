@@ -4,13 +4,58 @@ import { env } from "cloudflare:workers";
 import { validateMeetup } from "../validate.js";
 
 const router = Router();
+const MAX_LIMIT = 100;
+
+function isValidInteger(value, min, max) {
+  return (
+    typeof value === "string" &&
+    /^\d+$/.test(value) &&
+    Number.isSafeInteger(Number(value)) &&
+    Number(value) >= min &&
+    Number(value) <= max
+  );
+}
 
 router.get("/", async (req, res) => {
+  const { limit, offset } = req.query;
+  const values = [];
+  let pagination = "";
+
+  if (limit !== undefined) {
+    if (!isValidInteger(limit, 1, MAX_LIMIT)) {
+      return res.status(400).json({
+        message: "Limit must be an integer between 1 and 100."
+      });
+    }
+
+    if (
+      offset !== undefined &&
+      !isValidInteger(offset, 0, Number.MAX_SAFE_INTEGER)
+    ) {
+      return res.status(400).json({
+        message: "Offset must be a nonnegative integer."
+      });
+    }
+
+    values.push(Number(limit));
+    pagination = `LIMIT $${values.length}`;
+
+    values.push(Number(offset ?? 0));
+    pagination += ` OFFSET $${values.length}`;
+  } else if (offset !== undefined) {
+    return res.status(400).json({
+      message: "Offset requires a limit."
+    });
+  }
+
   const results = await query(`
     SELECT m.*, c.name AS category
-    FROM space_three.meetups m JOIN space_three.categories c ON m.category_id = c.id
+    FROM space_three.meetups m
+    JOIN space_three.categories c ON m.category_id = c.id
     ORDER BY m.meetup_date, m.id
-  `);
+    ${pagination}
+  `, values);
+
   res.json(results);
 });
 
