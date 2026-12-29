@@ -11,6 +11,7 @@ export default function App() {
   const [error, setError] = useState(false);
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("soonest");
+  const [category, setCategory] = useState("");
 
   async function loadMeetups(searchText = search) {
     try {
