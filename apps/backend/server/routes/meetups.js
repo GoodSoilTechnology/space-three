@@ -6,9 +6,23 @@ import { validateMeetup } from "../validate.js";
 const router = Router();
 
 router.get("/", async (req, res) => {
-  const { category_id } = req.query;
+
+    const { category_id } = req.query;
+  const q = typeof req.query.q === "string"
+    ? req.query.q.trim()
+    : "";
+
   const conditions = [];
   const values = [];
+
+  if (q) {
+    values.push(`%${q}%`);
+    const searchParam = `$${values.length}`;
+
+    conditions.push(
+      `(m.title ILIKE ${searchParam} OR m.description ILIKE ${searchParam})`
+    );
+  }
 
   if (category_id !== undefined) {
     const categoryId = Number(category_id);

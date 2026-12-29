@@ -13,8 +13,16 @@ app.get("/api/health", async (req, res) => {
   res.json({ ok: true, canCreate: env.LOCAL_CREATE === "true" });
 });
 
+//Include meetup counts for every category, even categories with zero meetups.
 app.get("/api/categories", async (req, res) => {
-  const results = await query("SELECT * FROM space_three.categories ORDER BY name");
+  const results = await query(`    
+    SELECT c.id, c.name, COUNT(m.id):: INTEGER AS meetup_count
+    FROM space_three.categories AS c
+    LEFT JOIN space_three.meetups AS m
+    ON c.id = m.category_id
+    GROUP BY c.id, c.name
+    ORDER BY c.name
+    `);
   res.json(results);
 });
 
