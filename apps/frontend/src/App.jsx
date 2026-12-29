@@ -6,6 +6,7 @@ import MeetupForm from "./components/MeetupForm";
 
 export default function App() {
   const [meetups, setMeetups] = useState(null);
+  const [categories, setCategories] = useState([]);
   const [canCreate, setCanCreate] = useState(false);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState(false);
@@ -19,6 +20,9 @@ export default function App() {
         setError(false);
       })
       .catch(() => setError(true));
+      request("categories")
+        .then((rows) => setCategories(rows))
+        .catch(() => setCategories([]));
   }
 
   useEffect(() => {
@@ -56,7 +60,7 @@ export default function App() {
           />
         ) : (
           <>
-            
+
 
             <div className="city">
               <MapPin size={17} /> Columbus, Ohio
@@ -66,6 +70,18 @@ export default function App() {
               Meet up with 2–5 people to talk, learn, or make something
               together.
             </p>
+            {categories.length > 0 && (
+  <div className="category-summary">
+    <h2>Meetups by category</h2>
+    <ul>
+      {categories.map((category) => (
+        <li key={category.id} className={`category cat${category.id}`}>
+          {category.name} ({category.meetup_count})
+        </li>
+      ))}
+    </ul>
+  </div>
+)}
             <div className="search-container">
               <label htmlFor="meetup-search">
                 Search meetups by topic
