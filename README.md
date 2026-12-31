@@ -112,6 +112,82 @@ For the create flow, begin at [MeetupForm.jsx](apps/frontend/src/components/Meet
 
 A new meetup needs title, description, location, an existing integer category_id, an integer capacity from 2 through 5, and a future meetup_date in JavaScript toISOString() format.
 
+### Meetup list pagination (CCL-110)
+
+The `GET /api/meetups` endpoint supports optional pagination
+using the `limit` and `offset` query parameters.
+
+| Parameter | Description | Allowed values |
+| --- | --- | --- |
+| `limit` | Maximum number of records to return | Integer from 1 through 100 |
+| `offset` | Number of records to skip | Nonnegative safe integer; defaults to 0 |
+
+Requests without pagination parameters continue to return
+all meetup records as a JSON array.
+
+Invalid pagination parameters return HTTP 400 with an
+error message. An offset cannot be supplied without a limit.
+
+#### Example requests
+
+| Request | Expected result |
+| --- | --- |
+| `GET /api/meetups` | All meetup records |
+| `GET /api/meetups?limit=6` | First six records |
+| `GET /api/meetups?limit=6&offset=6` | Next six records |
+| `GET /api/meetups?limit=0` | 400 Bad Request |
+| `GET /api/meetups?offset=6` | 400 Bad Request |
+
+Pagination uses parameterized SQL LIMIT and OFFSET values.
+Results are ordered by meetup_date and then id to ensure
+deterministic ordering when timestamps are identical.
+
+Pagination does not repeat or skip records when the
+underlying data and query remain unchanged. Inserts,
+deletions or ordering changes between requests may shift
+offset-based results.
+
+#### Detecting the final page
+
+Clients can use a lookahead strategy without changing
+the existing JSON array response.
+
+For a display page size of six:
+
+- Request seven records using `limit=7`.
+- Calculate offset as `(page - 1) * 6`.
+- Display only the first six records.
+- If seven records are returned, another page exists.
+- If six or fewer records are returned, disable Next.
+- Disable Previous when on the first page.
+
+The lookahead page size must be less than the maximum
+API limit of 100.
+
+When integrating search, category filtering or sorting,
+apply filtering and ordering before pagination and reset
+the client to page one whenever the query changes.
+
+The Previous and Next controls and query-change reset
+are frontend integration requirements, not part of the
+backend-only implementation.
+
+#### Pagination testing
+
+The automated tests in `tests/starter.test.js` cover:
+
+- Backward compatibility without pagination.
+- Exact and partial final pages.
+- Default offset and valid boundary values.
+- Invalid pagination parameters and HTTP 400 responses.
+- Empty results beyond the final page.
+- No repeated or skipped IDs on unchanged data.
+- Stable ordering with identical meetup timestamps.
+
+Run `npm test` from the repository root to verify
+pagination and existing application behavior.
+
+
 ## 5. See your local data
 
 In a free terminal, open the PostgreSQL command line inside Docker.
