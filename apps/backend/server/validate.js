@@ -10,7 +10,13 @@ export function validateMeetup(data = {}) {
   if (!Number.isInteger(capacity) || capacity < 2 || capacity > 5) {
     return "Choose 2–5 people including the host.";
   }
-  if (!Number.isSafeInteger(category_id) || category_id < 1) return "Select a category.";
+  if (
+  !Number.isSafeInteger(category_id) ||
+  category_id < 1 ||
+  category_id > 2147483647
+) {
+  return "Select a category.";
+}
   const date = new Date(meetup_date);
   if (!(date > new Date()) || date.toISOString() !== meetup_date) {
     return "Choose a valid future date and time.";

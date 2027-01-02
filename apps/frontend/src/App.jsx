@@ -11,6 +11,7 @@ export default function App() {
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState(false);
   const [search, setSearch] = useState("");
+  const [editing, setEditing] = useState(null);
 
   function load(searchText = search) {
     Promise.all([fetchMeetups(searchText), request("health")])
@@ -41,7 +42,7 @@ export default function App() {
             </svg>
             Space Three
           </a>
-          {canCreate && !creating && (
+          {canCreate && !creating && !editing && (
             <button onClick={() => setCreating(true)}>
               <Plus size={18} />
               Create meetup
@@ -50,15 +51,21 @@ export default function App() {
         </nav>
       </header>
       <main>
-        {creating ? (
-          <MeetupForm
-            onCancel={() => setCreating(false)}
-            onCreated={() => {
-              setCreating(false);
-              load();
-            }}
-          />
-        ) : (
+        {creating || editing ? (
+  <MeetupForm
+    key={editing?.id ?? "create"}
+    meetup={editing}
+    onCancel={() => {
+      setCreating(false);
+      setEditing(null);
+    }}
+    onSaved={() => {
+      setCreating(false);
+      setEditing(null);
+      load();
+    }}
+  />
+) : (
           <>
 
 
@@ -113,9 +120,14 @@ export default function App() {
                 {meetups.length > 0 ? (
                   meetups.map((meetup) => (
                     <MeetupCard
-                      key={meetup.id}
-                      meetup={meetup}
-                    />
+  key={meetup.id}
+  meetup={meetup}
+  onEdit={
+    canCreate
+      ? () => setEditing(meetup)
+      : undefined
+  }
+/>
                   ))
                 ) : search.trim() ? (
                   <p>

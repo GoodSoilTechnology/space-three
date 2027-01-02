@@ -6,7 +6,7 @@ const format = new Intl.DateTimeFormat("en-US", {
   minute: "2-digit", timeZoneName: "short", timeZone: "America/New_York"
 });
 
-export default function MeetupCard({ meetup }) {
+export default function MeetupCard({ meetup, onEdit }) {
   return <article>
     <span className={"category cat" + meetup.category_id}>{meetup.category}</span>
     <h2>{meetup.title}</h2>
@@ -14,5 +14,11 @@ export default function MeetupCard({ meetup }) {
     <time dateTime={meetup.meetup_date}><CalendarDays/>{format.format(new Date(meetup.meetup_date))}</time>
     <div><MapPin/>{meetup.location}</div>
     <div><Users/>{meetup.capacity} people including host</div>
+  
+  {onEdit && (
+  <button type="button" onClick={onEdit}>
+    Edit meetup
+  </button>
+)}
   </article>;
 }

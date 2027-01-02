@@ -16,6 +16,24 @@ const post = (body, origin = "http://localhost:5173") => fetch(url + "meetups", 
 });
 const get = async path => (await fetch(url + path)).json();
 
+const put = (id, body, origin = "http://localhost:5173") =>
+  fetch(url + "meetups/" + id, {
+    method: "PUT",
+    headers: {
+      origin,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(body)
+  });
+
+const updatedMeetup = {
+  ...meetup,
+  title: "Updated Reader's Club",
+  description: "An updated discussion about books.",
+  capacity: 4,
+  category_id: 2
+};
+
 test("Space Three", async t => {
   const admin = new pg.Client(localUrl);
   await admin.connect();
@@ -35,6 +53,9 @@ test("Space Three", async t => {
   } finally {
     await client.end();
   }
+
+  let createdId;
+
   for (const local of [true, false]) {
     await t.test(local ? "local create and validation" : "read-only restart", async t => {
       const args = ["dev", "--local", "--port", "8799", "--var", "DATABASE_URL:" + database];
@@ -55,18 +76,114 @@ test("Space Three", async t => {
       assert.equal((await get("categories")).length, 6);
       const rows = await get("meetups");
       if (!local) {
-        assert.equal((await post(meetup)).status, 403);
-        assert.equal(rows.find(row => row.title === meetup.title).category, "Books");
-        return;
-      }
+  assert.equal((await post(meetup)).status, 403);
+
+  // Verify the edited meetup persisted after restart.
+  const persisted = rows.find(row => row.id === createdId);
+
+  assert.ok(persisted);
+  assert.equal(persisted.title, updatedMeetup.title);
+  assert.equal(persisted.description, updatedMeetup.description);
+  assert.equal(persisted.capacity, 4);
+  assert.equal(persisted.category, "Technology");
+  assert.equal(persisted.meetup_date, meetup.meetup_date);
+
+  // Public editing must be blocked.
+  const blocked = await put(createdId, {
+    ...updatedMeetup,
+    title: "Unauthorized update"
+  });
+
+  assert.equal(blocked.status, 403);
+
+  // Verify the rejected request did not change the record.
+  const after = (await get("meetups"))
+    .find(row => row.id === createdId);
+
+  assert.deepEqual(after, persisted);
+
+  return;
+}
       assert.equal(rows.length, 6);
       assert.equal((await post(meetup, "https://example.com")).status, 403);
       for (const patch of [{title:" "}, {capacity:1}, {capacity:6}, {capacity:2.5},
         {meetup_date:"bad"}, {category_id:999}]) {
         assert.equal((await post({...meetup, ...patch})).status, 400);
       }
-      assert.equal((await post(meetup)).status, 201);
-      assert.equal((await get("meetups")).length, 7);
+      // Create a meetup to use for editing tests.
+const createdResponse = await post(meetup);
+assert.equal(createdResponse.status, 201);
+
+const created = await createdResponse.json();
+createdId = created.id;
+
+assert.equal((await get("meetups")).length, 7);
+
+// CCL-102: Reject malformed meetup IDs.
+assert.equal((await put("abc", updatedMeetup)).status, 400);
+assert.equal((await put(0, updatedMeetup)).status, 400);
+
+// Reject missing meetup records.
+assert.equal((await put(999999, updatedMeetup)).status, 404);
+
+// Reject unauthorized origins.
+assert.equal(
+  (await put(createdId, updatedMeetup, "https://example.com")).status,
+  403
+);
+
+// Validate edited meetup fields.
+for (const patch of [
+  { title: "" },
+  { description: "" },
+  { location: "" },
+  { capacity: 1 },
+  { capacity: 6 },
+  { capacity: 2.5 },
+  { category_id: 999 },
+  { category_id: "abc" },
+  { meetup_date: "bad" },
+  { meetup_date: new Date(Date.now() - 86400000).toISOString() }
+]) {
+  const response = await put(createdId, {
+    ...updatedMeetup,
+    ...patch
+  });
+
+  assert.equal(response.status, 400);
+}
+
+// Verify rejected updates left the original record unchanged.
+const unchanged = (await get("meetups"))
+  .find(row => row.id === createdId);
+
+assert.equal(unchanged.title, meetup.title);
+assert.equal(unchanged.capacity, meetup.capacity);
+
+// Successfully update the meetup.
+const updateResponse = await put(createdId, updatedMeetup);
+
+assert.equal(updateResponse.status, 200);
+
+const updated = await updateResponse.json();
+
+assert.equal(updated.id, createdId);
+assert.equal(updated.created_at, created.created_at);
+
+for (const [field, value] of Object.entries(updatedMeetup)) {
+  assert.equal(updated[field], value);
+}
+
+// Editing should not create a duplicate record.
+const updatedRows = await get("meetups");
+
+assert.equal(updatedRows.length, 7);
+
+const saved = updatedRows.find(row => row.id === createdId);
+
+assert.equal(saved.title, updatedMeetup.title);
+assert.equal(saved.capacity, 4);
+assert.equal(saved.category, "Technology");
     });
   }
 });
