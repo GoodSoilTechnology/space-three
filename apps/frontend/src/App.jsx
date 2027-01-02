@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { MapPin, Plus } from "lucide-react";
 import { fetchMeetups, request } from "./api/meetups";
 import MeetupCard from "./components/MeetupCard";
@@ -10,6 +10,13 @@ export default function App() {
   const [canCreate, setCanCreate] = useState(false);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState(false);
+  const createButtonRef = useRef(null);
+  const shouldRestoreFocus = useRef(false);
+
+  function closeForm() {
+    shouldRestoreFocus.current = true;
+    setCreating(false);
+  }
   const [search, setSearch] = useState("");
 
   function load(searchText = search) {
@@ -28,6 +35,12 @@ export default function App() {
   useEffect(() => {
     load(search);
   }, [search]);
+  useEffect(() => {
+    if (!creating && shouldRestoreFocus.current && createButtonRef.current) {
+      createButtonRef.current.focus();
+      shouldRestoreFocus.current = false;
+    }
+  }, [creating, canCreate]);
 
   return (
     <>
@@ -42,7 +55,7 @@ export default function App() {
             Space Three
           </a>
           {canCreate && !creating && (
-            <button onClick={() => setCreating(true)}>
+            <button ref={createButtonRef} onClick={() => setCreating(true)}>
               <Plus size={18} />
               Create meetup
             </button>
@@ -52,16 +65,14 @@ export default function App() {
       <main>
         {creating ? (
           <MeetupForm
-            onCancel={() => setCreating(false)}
+            onCancel={closeForm}
             onCreated={() => {
-              setCreating(false);
+              closeForm();
               load();
             }}
           />
         ) : (
           <>
-
-
             <div className="city">
               <MapPin size={17} /> Columbus, Ohio
             </div>
@@ -70,60 +81,19 @@ export default function App() {
               Meet up with 2–5 people to talk, learn, or make something
               together.
             </p>
-            {categories.length > 0 && (
-  <div className="category-summary">
-    <h2>Meetups by category</h2>
-    <ul>
-      {categories.map((category) => (
-        <li key={category.id} className={`category cat${category.id}`}>
-          {category.name} ({category.meetup_count})
-        </li>
-      ))}
-    </ul>
-  </div>
-)}
-            <div className="search-container">
-              <label htmlFor="meetup-search">
-                Search meetups by topic
-              </label>
-
-              <input
-                id="meetup-search"
-                type="search"
-                placeholder="Search titles and descriptions..."
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-              />
-
-              <button
-                type="button"
-                onClick={() => setSearch("")}
-              >
-                Clear search
-              </button>
-            </div>
             {error ? (
               <p role="alert">
                 Couldn’t load meetups. Please refresh the page.
               </p>
             ) : !meetups ? (
               <p role="status">Loading meetups…</p>
+            ) : !meetups.length ? (
+              <p>No meetups yet.</p>
             ) : (
               <section aria-label="Meetups">
-                {meetups.length > 0 ? (
-                  meetups.map((meetup) => (
-                    <MeetupCard
-                      key={meetup.id}
-                      meetup={meetup}
-                    />
-                  ))
-                ) : search.trim() ? (
-                  <p>
-                    No meetups found. Try searching for another topic.
-                  </p>
-                ) : (
-                  <p>No meetups available right now.</p>
-                )}
+                {meetups.map((row) => (
+                  <MeetupCard key={row.id} meetup={row} />
+                ))}
               </section>
             )}
             <footer>
