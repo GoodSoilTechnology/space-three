@@ -1,33 +1,60 @@
 import React, { useEffect, useState } from "react";
 import { MapPin, Plus } from "lucide-react";
-import { fetchMeetups, request } from "./api/meetups";
+import { request } from "./api/meetups";
 import MeetupCard from "./components/MeetupCard";
 import MeetupForm from "./components/MeetupForm";
 
 export default function App() {
   const [meetups, setMeetups] = useState(null);
-  const [categories, setCategories] = useState([]);
   const [canCreate, setCanCreate] = useState(false);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState(false);
-  const [search, setSearch] = useState("");
 
-  function load(searchText = search) {
-    Promise.all([fetchMeetups(searchText), request("health")])
-      .then(([rows, health]) => {
-        setMeetups(rows);
-        setCanCreate(health.canCreate);
-        setError(false);
-      })
-      .catch(() => setError(true));
-      request("categories")
-        .then((rows) => setCategories(rows))
-        .catch(() => setCategories([]));
-  }
+  const [search, setSearch] = useState("");
+  const [categories, setCategories] = useState([]);
+  const [selectedCategory, setSelectedCategory] = useState("");
+  const [refreshCount, setRefreshCount] = useState(0);
 
   useEffect(() => {
-    load(search);
-  }, [search]);
+    let ignore = false;
+
+    const params = new URLSearchParams();
+
+    if (search.trim()) {
+      params.set("q", search.trim());
+    }
+
+    if (selectedCategory) {
+      params.set("category_id", selectedCategory);
+    }
+
+    const path = params.size
+      ? `meetups?${params.toString()}`
+      : "meetups";
+
+    setError(false);
+    setMeetups(null);
+
+    Promise.all([
+      request(path),
+      request("health"),
+      request("categories")
+    ])
+      .then(([rows, health, categoryRows]) => {
+        if (ignore) return;
+
+        setMeetups(rows);
+        setCanCreate(health.canCreate);
+        setCategories(categoryRows);
+      })
+      .catch(() => {
+        if (!ignore) setError(true);
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, [search, selectedCategory, refreshCount]);
 
   return (
     <>
@@ -41,6 +68,7 @@ export default function App() {
             </svg>
             Space Three
           </a>
+
           {canCreate && !creating && (
             <button onClick={() => setCreating(true)}>
               <Plus size={18} />
@@ -49,39 +77,29 @@ export default function App() {
           )}
         </nav>
       </header>
+
       <main>
         {creating ? (
           <MeetupForm
             onCancel={() => setCreating(false)}
             onCreated={() => {
               setCreating(false);
-              load();
+              setRefreshCount(count => count + 1);
             }}
           />
         ) : (
           <>
-
-
             <div className="city">
               <MapPin size={17} /> Columbus, Ohio
             </div>
+
             <h1>Small group meetups</h1>
+
             <p>
               Meet up with 2–5 people to talk, learn, or make something
               together.
             </p>
-            {categories.length > 0 && (
-  <div className="category-summary">
-    <h2>Meetups by category</h2>
-    <ul>
-      {categories.map((category) => (
-        <li key={category.id} className={`category cat${category.id}`}>
-          {category.name} ({category.meetup_count})
-        </li>
-      ))}
-    </ul>
-  </div>
-)}
+
             <div className="search-container">
               <label htmlFor="meetup-search">
                 Search meetups by topic
@@ -92,7 +110,7 @@ export default function App() {
                 type="search"
                 placeholder="Search titles and descriptions..."
                 value={search}
-                onChange={(event) => setSearch(event.target.value)}
+                onChange={event => setSearch(event.target.value)}
               />
 
               <button
@@ -102,6 +120,29 @@ export default function App() {
                 Clear search
               </button>
             </div>
+
+            <div className="category-filter">
+              <label htmlFor="category-filter">
+                Category
+              </label>
+
+              <select
+                id="category-filter"
+                value={selectedCategory}
+                onChange={event =>
+                  setSelectedCategory(event.target.value)
+                }
+              >
+                <option value="">All categories</option>
+
+                {categories.map(category => (
+                  <option key={category.id} value={category.id}>
+                    {category.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             {error ? (
               <p role="alert">
                 Couldn’t load meetups. Please refresh the page.
@@ -111,21 +152,22 @@ export default function App() {
             ) : (
               <section aria-label="Meetups">
                 {meetups.length > 0 ? (
-                  meetups.map((meetup) => (
+                  meetups.map(meetup => (
                     <MeetupCard
                       key={meetup.id}
                       meetup={meetup}
                     />
                   ))
-                ) : search.trim() ? (
+                ) : search.trim() || selectedCategory ? (
                   <p>
-                    No meetups found. Try searching for another topic.
+                    No meetups match your current filters.
                   </p>
                 ) : (
                   <p>No meetups available right now.</p>
                 )}
               </section>
             )}
+
             <footer>
               Sample meetups for Color Coded Labs. These gatherings are
               fictional.

@@ -6,18 +6,51 @@ import { validateMeetup } from "../validate.js";
 const router = Router();
 
 router.get("/", async (req, res) => {
-  const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
-  const values = q ? [`%${q}%`] : [];
-  const where = q
-    ? "WHERE m.title ILIKE $1 OR m.description ILIKE $1"
+
+    const { category_id } = req.query;
+  const q = typeof req.query.q === "string"
+    ? req.query.q.trim()
     : "";
+
+  const conditions = [];
+  const values = [];
+
+  if (q) {
+    values.push(`%${q}%`);
+    const searchParam = `$${values.length}`;
+
+    conditions.push(
+      `(m.title ILIKE ${searchParam} OR m.description ILIKE ${searchParam})`
+    );
+  }
+
+  if (category_id !== undefined) {
+    const categoryId = Number(category_id);
+
+    if (
+      typeof category_id !== "string" ||
+      !/^\d+$/.test(category_id) ||
+      !Number.isSafeInteger(categoryId) ||
+      categoryId < 1 ||
+      categoryId > 2147483647
+    ) {
+      return res.status(400).json({
+        message: "Invalid category ID."
+      });
+    }
+
+    values.push(categoryId);
+    conditions.push(`m.category_id = $${values.length}`);
+  }
 
   const results = await query(`
     SELECT m.*, c.name AS category
-    FROM space_three.meetups m JOIN space_three.categories c ON m.category_id = c.id
-    ${where}
+    FROM space_three.meetups m
+    JOIN space_three.categories c ON m.category_id = c.id
+    ${conditions.length ? `WHERE ${conditions.join(" AND ")}` : ""}
     ORDER BY m.meetup_date, m.id
   `, values);
+
   res.json(results);
 });
 

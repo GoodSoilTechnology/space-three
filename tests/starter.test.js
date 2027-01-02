@@ -53,7 +53,32 @@ test("Space Three", async t => {
       }
       assert.deepEqual(await get("health"), { ok: true, canCreate: local });
       assert.equal((await get("categories")).length, 6);
+      
       const rows = await get("meetups");
+
+      // CCL-105: Category filtering
+const filtered = await fetch(url + "meetups?category_id=1");
+
+assert.equal(filtered.status, 200);
+assert.deepEqual(
+  await filtered.json(),
+  rows.filter(row => row.category_id === 1)
+);
+
+// Invalid category ID
+const invalid = await fetch(url + "meetups?category_id=abc");
+
+assert.equal(invalid.status, 400);
+
+// Valid category ID with no matching meetups
+const empty = await fetch(url + "meetups?category_id=999999");
+
+assert.equal(empty.status, 200);
+assert.deepEqual(await empty.json(), []);
+
+// Removing the filter restores all meetups
+assert.deepEqual(await get("meetups"), rows);
+
       if (!local) {
         assert.equal((await post(meetup)).status, 403);
         assert.equal(rows.find(row => row.title === meetup.title).category, "Books");
