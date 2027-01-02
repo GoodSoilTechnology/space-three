@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { MapPin, Plus } from "lucide-react";
-import { fetchMeetups, request } from "./api/meetups";
+import { request } from "./api/meetups";
 import MeetupCard from "./components/MeetupCard";
 import MeetupForm from "./components/MeetupForm";
 
@@ -20,14 +20,11 @@ export default function App() {
         setError(false);
       })
       .catch(() => setError(true));
-      request("categories")
-        .then((rows) => setCategories(rows))
-        .catch(() => setCategories([]));
   }
 
   useEffect(() => {
-    load(search);
-  }, [search]);
+    loadMeetups(search);
+  }, [search, sort, category]);
 
   return (
     <>
@@ -55,7 +52,7 @@ export default function App() {
             onCancel={() => setCreating(false)}
             onCreated={() => {
               setCreating(false);
-              load();
+              loadMeetups();
             }}
           />
         ) : (
@@ -101,6 +98,25 @@ export default function App() {
               >
                 Clear search
               </button>
+            </div>
+            <div className="sort-container">
+              <label htmlFor="meetup-sort">
+                Sort meetups by date
+              </label>
+
+              <select
+                id="meetup-sort"
+                value={sort}
+                onChange={(event) => setSort(event.target.value)}
+              >
+                <option value="soonest">
+                  Soonest
+                </option>
+
+                <option value="latest">
+                  Latest
+                </option>
+              </select>
             </div>
             {error ? (
               <p role="alert">
